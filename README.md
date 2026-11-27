@@ -1,35 +1,37 @@
 # MPAZ PRO 6.0 - Sistema de Gestión Escolar
 
-Aplicación móvil desarrollada en Android con **Kotlin** y **Jetpack Compose** para la gestión pedagógica y de revisión de material educativo entre Docentes, UTP y Estudiantes.
+Aplicación móvil desarrollada en Android con **Kotlin** y **Jetpack Compose** para la gestión pedagógica, validación de material educativo y seguimiento de evaluaciones entre Docentes, UTP y Estudiantes.
 
 ## Integrantes del Equipo
-* **Cristian Zavala**
-* **Benjamin Soto**
+- **Cristian Zavala**
+- **Benjamin Soto**
 
 ---
 
-##  Tecnologías y Arquitectura Integradas
+## Tecnologías y Arquitectura Integradas
 
-* **UI & Layouts:** Jetpack Compose con el sistema de diseño **Material 3**.
-* **Navegación:** `Navigation Compose` con gestión de back-stack y navegación basada en roles.
-* **Patrón Arquitectónico (IE 2.2.1):** Arquitectura **MVVM** con `ViewModel` para el desacoplamiento de la lógica de negocio y UI.
-* **Persistencia Local (IE 2.3.1):** Almacenamiento con `SharedPreferences` para conservar las autorizaciones pedagógicas ante reinicios de la app.
-* **Recursos Nativos del Dispositivo (IE 2.4.1):**
-    1. **Notificaciones del Sistema:** Envío de notificaciones nativas al aprobar/rechazar material en UTP.
-    2. **Galería de Imágenes:** Acceso a las imágenes del dispositivo para cambiar la foto de perfil en los paneles mediante `Coil`.
-* **Formularios y Validaciones (IE 2.1.2):** Pantalla de registro con validaciones en tiempo real por campo, manejo de errores visuales e íconos informativos.
-* **Animaciones (IE 2.2.2):** Transiciones fluidas de visibilidad (`AnimatedVisibility`) y cambios suaves de color (`animateColorAsState`).
+- **UI & Layouts:** Jetpack Compose con **Material 3**.
+- **Navegación:** `Navigation Compose` con gestión de rutas y redirección automática según el rol del usuario (`DOCENTE`, `UTP`, `ESTUDIANTE`).
+- **Backend y Persistencia en la Nube:** Integración con **Supabase** (PostgreSQL / API REST PostgREST) mediante **Retrofit 2**, **OkHttp** y **Gson**, estructurado bajo el patrón **Repository** (`SupabaseClient`, `SupabaseApiService`, `SupabaseRepository`).
+- **Flujo Pedagógico Multi-Rol:**
+  - **Docente:** Creación de actividades con límite de intentos configurables, validación y exportación/envío de informe pedagógico en tiempo real.
+  - **UTP:** Revisión, aprobación o rechazo de contenidos enviados por docentes con actualización inmediata en la nube.
+  - **Estudiante:** Visualización de actividades aprobadas, resolución interactiva con control de intentos y barra de progreso general.
+- **Recursos Nativos del Dispositivo:**
+  1. **Notificaciones del Sistema:** Alertas locales al aprobar o rechazar material desde el panel UTP.
+  2. **Galería de Imágenes:** Selección de foto de perfil en la barra lateral de cada rol mediante `Coil`.
+  3. **Compartir / Exportar:** Generación y envío del informe pedagógico validado mediante `Intent.ACTION_SEND`.
+- **Formularios y Animaciones:** Registro e inicio de sesión conectados a Supabase con validaciones por campo y transiciones de estado (`animateColorAsState`).
 
 ---
 
 ## Requisitos para Ejecutar el Proyecto
 
-1. **Android Studio** Jellyfish / Iguana o superior.
-2. **JDK:** Java 17 / Kotlin 1.9+.
-3. **SDK Mínimo:** Android 8.0 (API 26).
-4. **Dispositivo/Emulador recomendado:** Android 13 (API 33) o superior para visualizar permisos de notificación.
+1. **Android Studio** (versión reciente compatible con AGP 9.4.1 / Compile SDK 37).
+2. **SDK Mínimo:** Android 7.0 (API 24) · **Target SDK:** API 37.
+3. **Conexión a Internet** activa en el emulador o dispositivo físico para comunicarse con Supabase.
 
 ### Pasos de Ejecución
 1. Clonar el repositorio:
    ```bash
-   git clone <https://github.com/criis43/Proyecto-Mpaz-pro6>
+   git clone [https://github.com/criis43/Proyecto-Mpaz-pro6.git](https://github.com/criis43/Proyecto-Mpaz-pro6.git)
