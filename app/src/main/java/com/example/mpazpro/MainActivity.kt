@@ -6,16 +6,13 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import com.example.mpazpro.ui.pantallas.PantallaDocente
-import com.example.mpazpro.ui.pantallas.PantallaEstudiante
-import com.example.mpazpro.ui.pantallas.PantallaLogin
-import com.example.mpazpro.ui.pantallas.PantallaRegistro
-import com.example.mpazpro.ui.pantallas.PantallaUtp
-import com.example.mpazpro.ui.pantallas.PerfilUsuario
+import com.example.mpazpro.network.UsuarioDto
+import com.example.mpazpro.ui.pantallas.*
 import com.example.mpazpro.ui.theme.MpazProTheme
 
 class MainActivity : ComponentActivity() {
@@ -28,16 +25,18 @@ class MainActivity : ComponentActivity() {
                     color = MaterialTheme.colorScheme.background
                 ) {
                     val navController = rememberNavController()
+                    var usuarioActivo by remember { mutableStateOf<UsuarioDto?>(null) }
 
                     NavHost(navController = navController, startDestination = "login") {
 
                         composable("login") {
                             PantallaLogin(
-                                onIngresar = { perfil ->
-                                    when (perfil) {
-                                        PerfilUsuario.DOCENTE -> navController.navigate("docente")
-                                        PerfilUsuario.UTP -> navController.navigate("utp")
-                                        PerfilUsuario.ESTUDIANTE -> navController.navigate("estudiante")
+                                onIngresar = { usuario ->
+                                    usuarioActivo = usuario
+                                    when (usuario.rol.uppercase()) {
+                                        "DOCENTE" -> navController.navigate("docente")
+                                        "UTP" -> navController.navigate("utp")
+                                        else -> navController.navigate("estudiante")
                                     }
                                 },
                                 onIrRegistro = {
@@ -48,27 +47,37 @@ class MainActivity : ComponentActivity() {
 
                         composable("registro") {
                             PantallaRegistro(
-                                onVolver = {
-                                    navController.popBackStack()
-                                }
+                                onVolver = { navController.popBackStack() }
                             )
                         }
 
                         composable("docente") {
                             PantallaDocente(
-                                onVolver = { navController.navigate("login") { popUpTo(0) } }
+                                usuario = usuarioActivo,
+                                onVolver = {
+                                    usuarioActivo = null
+                                    navController.navigate("login") { popUpTo(0) }
+                                }
                             )
                         }
 
                         composable("utp") {
                             PantallaUtp(
-                                onVolver = { navController.navigate("login") { popUpTo(0) } }
+                                usuario = usuarioActivo,
+                                onVolver = {
+                                    usuarioActivo = null
+                                    navController.navigate("login") { popUpTo(0) }
+                                }
                             )
                         }
 
                         composable("estudiante") {
                             PantallaEstudiante(
-                                onVolver = { navController.navigate("login") { popUpTo(0) } }
+                                usuario = usuarioActivo,
+                                onVolver = {
+                                    usuarioActivo = null
+                                    navController.navigate("login") { popUpTo(0) }
+                                }
                             )
                         }
                     }

@@ -1,33 +1,45 @@
 package com.example.mpazpro.ui.pantallas
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.School
-import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.mpazpro.network.SupabaseRepository
+import com.example.mpazpro.network.UsuarioDto
 import com.example.mpazpro.ui.componentes.LogoMpaz
+import kotlinx.coroutines.launch
 
 enum class PerfilUsuario { DOCENTE, UTP, ESTUDIANTE }
 
 @Composable
 fun PantallaLogin(
-    onIngresar: (PerfilUsuario) -> Unit,
+    onIngresar: (UsuarioDto) -> Unit,
     onIrRegistro: () -> Unit
 ) {
-    var perfilSeleccionado by remember { mutableStateOf(PerfilUsuario.ESTUDIANTE) }
+    val repo = remember { SupabaseRepository() }
+    val scope = rememberCoroutineScope()
+
+    var correo by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var passwordVisible by remember { mutableStateOf(false) }
+    var mensajeError by remember { mutableStateOf("") }
+    var cargando by remember { mutableStateOf(false) }
 
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -36,13 +48,13 @@ fun PantallaLogin(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(24.dp),
+                .padding(24.dp)
+                .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             Column {
                 Spacer(modifier = Modifier.height(24.dp))
 
-                // Logo Oficial de la App
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -80,110 +92,113 @@ fun PantallaLogin(
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFF0F172A)
                 )
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = "Selecciona tu perfil para continuar.",
-                    fontSize = 15.sp,
-                    color = Color(0xFF64748B)
-                )
 
                 Spacer(modifier = Modifier.height(28.dp))
 
-                TarjetaPerfil(
-                    titulo = "Docente",
-                    icono = Icons.Default.Person,
-                    seleccionado = perfilSeleccionado == PerfilUsuario.DOCENTE,
-                    onSelect = { perfilSeleccionado = PerfilUsuario.DOCENTE }
+                OutlinedTextField(
+                    value = correo,
+                    onValueChange = { correo = it; mensajeError = "" },
+                    label = { Text("Correo electrónico") },
+                    leadingIcon = { Icon(Icons.Default.Email, contentDescription = null) },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    singleLine = true,
+                    enabled = !cargando
                 )
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(16.dp))
 
-                TarjetaPerfil(
-                    titulo = "UTP",
-                    icono = Icons.Default.Shield,
-                    seleccionado = perfilSeleccionado == PerfilUsuario.UTP,
-                    onSelect = { perfilSeleccionado = PerfilUsuario.UTP }
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = { password = it; mensajeError = "" },
+                    label = { Text("Contraseña") },
+                    leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
+                    visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                    trailingIcon = {
+                        IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                            Icon(
+                                imageVector = if (passwordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                                contentDescription = if (passwordVisible) "Ocultar contraseña" else "Ver contraseña"
+                            )
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    singleLine = true,
+                    enabled = !cargando
                 )
 
-                Spacer(modifier = Modifier.height(12.dp))
-
-                TarjetaPerfil(
-                    titulo = "Estudiante",
-                    icono = Icons.Default.School,
-                    seleccionado = perfilSeleccionado == PerfilUsuario.ESTUDIANTE,
-                    onSelect = { perfilSeleccionado = PerfilUsuario.ESTUDIANTE }
-                )
+                if (mensajeError.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Surface(
+                        color = Color(0xFFFEE2E2),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = mensajeError,
+                            color = Color(0xFFDC2626),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(12.dp)
+                        )
+                    }
+                }
             }
 
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.padding(bottom = 12.dp)
+                modifier = Modifier.padding(top = 24.dp, bottom = 12.dp)
             ) {
                 Button(
-                    onClick = { onIngresar(perfilSeleccionado) },
-                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                    onClick = {
+                        if (correo.isBlank() || password.isBlank()) {
+                            mensajeError = "Ingresa tu correo y contraseña"
+                        } else {
+                            cargando = true
+                            mensajeError = ""
+                            scope.launch {
+                                val res = repo.iniciarSesion(correo, password)
+                                cargando = false
+                                res.onSuccess { usuario ->
+                                    onIngresar(usuario)
+                                }.onFailure { err ->
+                                    mensajeError = err.message ?: "Error al iniciar sesión"
+                                }
+                            }
+                        }
+                    },
+                    enabled = !cargando,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp),
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4C63E6))
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        Text("Ingresar", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                    if (cargando) {
+                        CircularProgressIndicator(
+                            color = Color.White,
+                            modifier = Modifier.size(22.dp),
+                            strokeWidth = 2.dp
+                        )
+                    } else {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Text("Ingresar", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                        }
                     }
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                TextButton(onClick = onIrRegistro) {
+                TextButton(onClick = onIrRegistro, enabled = !cargando) {
                     Text("¿No tienes cuenta? Regístrate aquí", color = Color(0xFF4C63E6), fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 }
             }
-        }
-    }
-}
-
-@Composable
-fun TarjetaPerfil(
-    titulo: String,
-    icono: ImageVector,
-    seleccionado: Boolean,
-    onSelect: () -> Unit
-) {
-    val borderColor = if (seleccionado) Color(0xFF4C63E6) else Color(0xFFE2E8F0)
-    val backgroundColor = if (seleccionado) Color(0xFFF8FAFC) else Color.White
-
-    Surface(
-        modifier = Modifier.fillMaxWidth().clickable { onSelect() },
-        shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(if (seleccionado) 2.dp else 1.dp, borderColor),
-        color = backgroundColor
-    ) {
-        Row(
-            modifier = Modifier.padding(16.dp).fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = if (seleccionado) Color(0xFFEEF2FF) else Color(0xFFF1F5F9),
-                    modifier = Modifier.size(44.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(icono, contentDescription = null, tint = Color(0xFF4C63E6), modifier = Modifier.size(22.dp))
-                    }
-                }
-                Spacer(modifier = Modifier.width(16.dp))
-                Text(titulo, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0F172A))
-            }
-            RadioButton(
-                selected = seleccionado,
-                onClick = onSelect,
-                colors = RadioButtonDefaults.colors(selectedColor = Color(0xFF4C63E6), unselectedColor = Color(0xFFCBD5E1))
-            )
         }
     }
 }

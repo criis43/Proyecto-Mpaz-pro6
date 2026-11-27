@@ -1,0 +1,2867 @@
+This file is a merged representation of a subset of the codebase, containing specifically included files, combined into a single document by Repomix.
+
+<file_summary>
+This section contains a summary of this file.
+
+<purpose>
+This file contains a packed representation of a subset of the repository's contents that is considered the most important context.
+It is designed to be easily consumable by AI systems for analysis, code review,
+or other automated processes.
+</purpose>
+
+<file_format>
+The content is organized as follows:
+1. This summary section
+2. Repository information
+3. Directory structure
+4. Repository files (if enabled)
+5. Multiple file entries, each consisting of:
+  - File path as an attribute
+  - Full contents of the file
+</file_format>
+
+<usage_guidelines>
+- This file should be treated as read-only. Any changes should be made to the
+  original repository files, not this packed version.
+- When processing this file, use the file path to distinguish
+  between different files in the repository.
+- Be aware that this file may contain sensitive information. Handle it with
+  the same level of security as you would the original repository.
+</usage_guidelines>
+
+<notes>
+- Some files may have been excluded based on .gitignore rules and Repomix's configuration
+- Binary files are not included in this packed representation. Please refer to the Repository Structure section for a complete list of file paths, including binary files
+- Only files matching these patterns are included: app/src/main/**/*.kt, app/src/main/AndroidManifest.xml, build.gradle.kts, app/build.gradle.kts, gradle/libs.versions.toml
+- Files matching patterns in .gitignore are excluded
+- Files matching default ignore patterns are excluded
+- Files are sorted by Git change count (files with more changes are at the bottom)
+</notes>
+
+</file_summary>
+
+<directory_structure>
+app/
+  src/
+    main/
+      java/
+        com/
+          example/
+            mpazpro/
+              network/
+                SupabaseApiService.kt
+                SupabaseClient.kt
+                SupabaseModels.kt
+                SupabaseRepository.kt
+              ui/
+                componentes/
+                  LogoMpaz.kt
+                  TarjetaMaterial.kt
+                pantallas/
+                  PantallaDocente.kt
+                  PantallaEstudiante.kt
+                  PantallaLogin.kt
+                  PantallaRegistro.kt
+                  PantallaUtp.kt
+                theme/
+                  Color.kt
+                  Theme.kt
+                  Type.kt
+                viewmodel/
+                  UtpViewModel.kt
+              util/
+                DatabaseHelper.kt
+                NotificacionesHelper.kt
+                PreferenciasHelper.kt
+              MainActivity.kt
+      AndroidManifest.xml
+  build.gradle.kts
+gradle/
+  libs.versions.toml
+build.gradle.kts
+</directory_structure>
+
+<files>
+This section contains the contents of the repository's files.
+
+<file path="app/src/main/java/com/example/mpazpro/network/SupabaseApiService.kt">
+package com.example.mpazpro.network
+
+import retrofit2.Response
+import retrofit2.http.*
+
+interface SupabaseApiService {
+
+    // --- USUARIOS ---
+    @GET("usuarios")
+    suspend fun login(
+        @Query("correo") correoFilter: String,
+        @Query("password") passwordFilter: String,
+        @Query("select") select: String = "*"
+    ): Response<List<UsuarioDto>>
+
+    @GET("usuarios")
+    suspend fun buscarUsuarioPorCorreo(
+        @Query("correo") correoFilter: String,
+        @Query("select") select: String = "*"
+    ): Response<List<UsuarioDto>>
+
+    @Headers("Prefer: return=representation")
+    @POST("usuarios")
+    suspend fun registrarUsuario(@Body usuario: UsuarioDto): Response<List<UsuarioDto>>
+
+    // --- CONTENIDOS (DOCENTE / UTP / ESTUDIANTE) ---
+    @GET("contenidos")
+    suspend fun obtenerTodosContenidos(
+        @Query("select") select: String = "*",
+        @Query("order") order: String = "id.desc"
+    ): Response<List<ContenidoDto>>
+
+    @GET("contenidos")
+    suspend fun obtenerContenidosAprobados(
+        @Query("estado") estadoFilter: String = "eq.APROBADO",
+        @Query("select") select: String = "*",
+        @Query("order") order: String = "id.desc"
+    ): Response<List<ContenidoDto>>
+
+    @Headers("Prefer: return=representation")
+    @POST("contenidos")
+    suspend fun crearContenido(@Body contenido: ContenidoDto): Response<List<ContenidoDto>>
+
+    @Headers("Prefer: return=representation")
+    @PATCH("contenidos")
+    suspend fun actualizarEstadoContenido(
+        @Query("id") idFilter: String,
+        @Body body: EstadoUpdateDto
+    ): Response<List<ContenidoDto>>
+
+    // --- RESULTADOS E INTENTOS DEL ESTUDIANTE ---
+    @GET("resultados")
+    suspend fun obtenerResultados(
+        @Query("select") select: String = "*"
+    ): Response<List<ResultadoDto>>
+
+    @GET("resultados")
+    suspend fun obtenerResultadoEstudiante(
+        @Query("correo_estudiante") correoFilter: String,
+        @Query("contenido_id") contenidoIdFilter: String,
+        @Query("select") select: String = "*"
+    ): Response<List<ResultadoDto>>
+
+    @Headers("Prefer: return=representation")
+    @POST("resultados")
+    suspend fun crearResultado(@Body resultado: ResultadoDto): Response<List<ResultadoDto>>
+
+    @Headers("Prefer: return=representation")
+    @PATCH("resultados")
+    suspend fun actualizarResultado(
+        @Query("id") idFilter: String,
+        @Body resultado: ResultadoDto
+    ): Response<List<ResultadoDto>>
+}
+</file>
+
+<file path="app/src/main/java/com/example/mpazpro/network/SupabaseClient.kt">
+package com.example.mpazpro.network
+
+import okhttp3.OkHttpClient
+import retrofit2.Retrofit
+import retrofit2.converter.gson.GsonConverterFactory
+
+object SupabaseClient {
+    private const val BASE_URL = "https://hhvhffbegmlrctxtzjjt.supabase.co/rest/v1/"
+    private const val API_KEY = "sb_publishable_W-XO38GpslWMf7duuMgHdQ_ce3V1DSK"
+
+    private val client = OkHttpClient.Builder()
+        .addInterceptor { chain ->
+            val request = chain.request().newBuilder()
+                .addHeader("apikey", API_KEY)
+                .addHeader("Content-Type", "application/json")
+                .build()
+            chain.proceed(request)
+        }
+        .build()
+
+    val api: SupabaseApiService by lazy {
+        Retrofit.Builder()
+            .baseUrl(BASE_URL)
+            .client(client)
+            .addConverterFactory(GsonConverterFactory.create())
+            .build()
+            .create(SupabaseApiService::class.java)
+    }
+}
+</file>
+
+<file path="app/src/main/java/com/example/mpazpro/network/SupabaseModels.kt">
+package com.example.mpazpro.network
+
+import com.google.gson.annotations.SerializedName
+
+data class UsuarioDto(
+    val id: Long? = null,
+    val nombre: String,
+    val correo: String,
+    val password: String,
+    val rol: String
+)
+
+data class ContenidoDto(
+    val id: Long? = null,
+    val asignatura: String,
+    val titulo: String,
+    val descripcion: String,
+    val pregunta: String,
+    @SerializedName("opcion_a") val opcionA: String,
+    @SerializedName("opcion_b") val opcionB: String,
+    @SerializedName("respuesta_correcta") val respuestaCorrecta: String,
+    @SerializedName("intentos_max") val intentosMax: Int = 3,
+    val autor: String = "María Docente",
+    val estado: String = "PENDIENTE"
+)
+
+data class EstadoUpdateDto(
+    val estado: String
+)
+
+data class ResultadoDto(
+    val id: Long? = null,
+    @SerializedName("correo_estudiante") val correoEstudiante: String,
+    @SerializedName("contenido_id") val contenidoId: Long,
+    @SerializedName("intentos_usados") val intentosUsados: Int,
+    val puntaje: Int,
+    val aprobado: Boolean
+)
+</file>
+
+<file path="app/src/main/java/com/example/mpazpro/network/SupabaseRepository.kt">
+package com.example.mpazpro.network
+
+class SupabaseRepository {
+
+    private val api = SupabaseClient.api
+
+    // --- AUTENTICACIÓN Y REGISTRO ---
+    suspend fun iniciarSesion(correo: String, password: String): Result<UsuarioDto> {
+        return try {
+            val response = api.login(
+                correoFilter = "eq.${correo.trim().lowercase()}",
+                passwordFilter = "eq.${password.trim()}"
+            )
+            if (response.isSuccessful) {
+                val usuario = response.body()?.firstOrNull()
+                if (usuario != null) {
+                    Result.success(usuario)
+                } else {
+                    Result.failure(Exception("Correo o contraseña incorrectos"))
+                }
+            } else {
+                Result.failure(Exception("Error del servidor (${response.code()})"))
+            }
+        } catch (e: Exception) {
+            Result.failure(Exception("Sin conexión a internet: ${e.localizedMessage}"))
+        }
+    }
+
+    suspend fun registrarUsuario(
+        nombre: String,
+        correo: String,
+        password: String,
+        rol: String
+    ): Result<UsuarioDto> {
+        return try {
+            val correoLimpio = correo.trim().lowercase()
+            val existeResp = api.buscarUsuarioPorCorreo(correoFilter = "eq.$correoLimpio")
+            if (existeResp.isSuccessful && !existeResp.body().isNullOrEmpty()) {
+                return Result.failure(Exception("Este correo ya está registrado"))
+            }
+
+            val nuevo = UsuarioDto(
+                nombre = nombre.trim(),
+                correo = correoLimpio,
+                password = password.trim(),
+                rol = rol.uppercase()
+            )
+            val response = api.registrarUsuario(nuevo)
+            if (response.isSuccessful && !response.body().isNullOrEmpty()) {
+                Result.success(response.body()!!.first())
+            } else {
+                Result.failure(Exception("No se pudo registrar (${response.code()})"))
+            }
+        } catch (e: Exception) {
+            Result.failure(Exception("Error de red: ${e.localizedMessage}"))
+        }
+    }
+
+    // --- CONTENIDOS PEDAGÓGICOS (DOCENTE / UTP / ESTUDIANTE) ---
+    suspend fun obtenerTodosContenidos(): Result<List<ContenidoDto>> {
+        return try {
+            val response = api.obtenerTodosContenidos()
+            if (response.isSuccessful) {
+                Result.success(response.body() ?: emptyList())
+            } else {
+                Result.failure(Exception("Error al cargar contenidos (${response.code()})"))
+            }
+        } catch (e: Exception) {
+            Result.failure(Exception("Error de conexión: ${e.localizedMessage}"))
+        }
+    }
+
+    suspend fun obtenerContenidosAprobados(): Result<List<ContenidoDto>> {
+        return try {
+            val response = api.obtenerContenidosAprobados()
+            if (response.isSuccessful) {
+                Result.success(response.body() ?: emptyList())
+            } else {
+                Result.failure(Exception("Error al cargar actividades (${response.code()})"))
+            }
+        } catch (e: Exception) {
+            Result.failure(Exception("Error de conexión: ${e.localizedMessage}"))
+        }
+    }
+
+    suspend fun crearContenido(contenido: ContenidoDto): Result<ContenidoDto> {
+        return try {
+            val response = api.crearContenido(contenido)
+            if (response.isSuccessful && !response.body().isNullOrEmpty()) {
+                Result.success(response.body()!!.first())
+            } else {
+                Result.failure(Exception("No se pudo guardar la actividad (${response.code()})"))
+            }
+        } catch (e: Exception) {
+            Result.failure(Exception("Error de red: ${e.localizedMessage}"))
+        }
+    }
+
+    suspend fun cambiarEstadoContenido(id: Long, nuevoEstado: String): Result<ContenidoDto> {
+        return try {
+            val response = api.actualizarEstadoContenido(
+                idFilter = "eq.$id",
+                body = EstadoUpdateDto(estado = nuevoEstado)
+            )
+            if (response.isSuccessful && !response.body().isNullOrEmpty()) {
+                Result.success(response.body()!!.first())
+            } else {
+                Result.failure(Exception("No se pudo actualizar estado (${response.code()})"))
+            }
+        } catch (e: Exception) {
+            Result.failure(Exception("Error de red: ${e.localizedMessage}"))
+        }
+    }
+
+    // --- RESULTADOS E INTENTOS DEL ESTUDIANTE ---
+    suspend fun obtenerTodosResultados(): Result<List<ResultadoDto>> {
+        return try {
+            val response = api.obtenerResultados()
+            if (response.isSuccessful) {
+                Result.success(response.body() ?: emptyList())
+            } else {
+                Result.failure(Exception("Error al cargar resultados (${response.code()})"))
+            }
+        } catch (e: Exception) {
+            Result.failure(Exception("Error de red: ${e.localizedMessage}"))
+        }
+    }
+
+    suspend fun registrarIntentoEstudiante(
+        correoEstudiante: String,
+        contenidoId: Long,
+        esCorrecta: Boolean
+    ): Result<ResultadoDto> {
+        return try {
+            val correoLimpio = correoEstudiante.trim().lowercase()
+            val previoResp = api.obtenerResultadoEstudiante(
+                correoFilter = "eq.$correoLimpio",
+                contenidoIdFilter = "eq.$contenidoId"
+            )
+            val previo = previoResp.body()?.firstOrNull()
+            val puntajeNuevo = if (esCorrecta) 100 else 0
+
+            val response = if (previo?.id != null) {
+                val actualizado = previo.copy(
+                    intentosUsados = previo.intentosUsados + 1,
+                    puntaje = maxOf(previo.puntaje, puntajeNuevo),
+                    aprobado = previo.aprobado || esCorrecta
+                )
+                api.actualizarResultado(idFilter = "eq.${previo.id}", resultado = actualizado)
+            } else {
+                val nuevo = ResultadoDto(
+                    correoEstudiante = correoLimpio,
+                    contenidoId = contenidoId,
+                    intentosUsados = 1,
+                    puntaje = puntajeNuevo,
+                    aprobado = esCorrecta
+                )
+                api.crearResultado(nuevo)
+            }
+
+            if (response.isSuccessful && !response.body().isNullOrEmpty()) {
+                Result.success(response.body()!!.first())
+            } else {
+                Result.failure(Exception("No se pudo registrar el intento (${response.code()})"))
+            }
+        } catch (e: Exception) {
+            Result.failure(Exception("Error de red: ${e.localizedMessage}"))
+        }
+    }
+}
+</file>
+
+<file path="app/src/main/java/com/example/mpazpro/util/DatabaseHelper.kt">
+package com.example.mpazpro.util
+
+import android.content.ContentValues
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteOpenHelper
+import com.example.mpazpro.ui.pantallas.PerfilUsuario
+
+class DatabaseHelper(context: Context) : SQLiteOpenHelper(context, "MpazPro.db", null, 1) {
+
+    override fun onCreate(db: SQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE usuarios (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                nombre TEXT NOT NULL,
+                correo TEXT UNIQUE NOT NULL,
+                password TEXT NOT NULL,
+                rol TEXT NOT NULL
+            )
+            """.trimIndent()
+        )
+        // Cuentas precargadas para demostrar todos los perfiles rápido en el video
+        insertarInicial(db, "Tomás Estudiante", "estudiante@mpaz.cl", "123456", PerfilUsuario.ESTUDIANTE.name)
+        insertarInicial(db, "María Docente", "docente@mpaz.cl", "123456", PerfilUsuario.DOCENTE.name)
+        insertarInicial(db, "Carlos UTP", "utp@mpaz.cl", "123456", PerfilUsuario.UTP.name)
+    }
+
+    private fun insertarInicial(db: SQLiteDatabase, nombre: String, correo: String, pass: String, rol: String) {
+        val values = ContentValues().apply {
+            put("nombre", nombre)
+            put("correo", correo.lowercase().trim())
+            put("password", pass)
+            put("rol", rol)
+        }
+        db.insert("usuarios", null, values)
+    }
+
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        db.execSQL("DROP TABLE IF EXISTS usuarios")
+        onCreate(db)
+    }
+
+    fun registrarUsuario(nombre: String, correo: String, password: String, perfil: PerfilUsuario): Boolean {
+        val db = writableDatabase
+        val values = ContentValues().apply {
+            put("nombre", nombre.trim())
+            put("correo", correo.lowercase().trim())
+            put("password", password)
+            put("rol", perfil.name)
+        }
+        return db.insert("usuarios", null, values) != -1L
+    }
+
+    fun iniciarSesion(correo: String, password: String): PerfilUsuario? {
+        val db = readableDatabase
+        val cursor = db.rawQuery(
+            "SELECT rol FROM usuarios WHERE correo = ? AND password = ?",
+            arrayOf(correo.lowercase().trim(), password)
+        )
+        var perfilEncontrado: PerfilUsuario? = null
+        if (cursor.moveToFirst()) {
+            val rolStr = cursor.getString(0)
+            perfilEncontrado = try {
+                PerfilUsuario.valueOf(rolStr)
+            } catch (e: Exception) {
+                null
+            }
+        }
+        cursor.close()
+        return perfilEncontrado
+    }
+}
+</file>
+
+<file path="app/src/main/java/com/example/mpazpro/ui/componentes/TarjetaMaterial.kt">
+package com.example.mpazpro.ui.componentes
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+
+@Composable
+fun TarjetaMaterial(
+    asignatura: String,
+    titulo: String,
+    detalles: String,
+    onAprobar: () -> Unit,
+    onRechazar: () -> Unit
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                text = asignatura.uppercase(),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(text = titulo, style = MaterialTheme.typography.titleMedium)
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = detalles,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                OutlinedButton(onClick = onRechazar) {
+                    Text("Rechazar", color = MaterialTheme.colorScheme.error)
+                }
+                Button(onClick = onAprobar) {
+                    Text("Aprobar y autorizar")
+                }
+            }
+        }
+    }
+}
+</file>
+
+<file path="app/src/main/java/com/example/mpazpro/ui/theme/Color.kt">
+package com.example.mpazpro.ui.theme
+
+import androidx.compose.ui.graphics.Color
+
+val Purple80 = Color(0xFFD0BCFF)
+val PurpleGrey80 = Color(0xFFCCC2DC)
+val Pink80 = Color(0xFFEFB8C8)
+
+val Purple40 = Color(0xFF6650a4)
+val PurpleGrey40 = Color(0xFF625b71)
+val Pink40 = Color(0xFF7D5260)
+</file>
+
+<file path="app/src/main/java/com/example/mpazpro/ui/theme/Theme.kt">
+package com.example.mpazpro.ui.theme
+
+import android.app.Activity
+import android.os.Build
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
+
+private val DarkColorScheme = darkColorScheme(
+    primary = Purple80,
+    secondary = PurpleGrey80,
+    tertiary = Pink80
+)
+
+private val LightColorScheme = lightColorScheme(
+    primary = Purple40,
+    secondary = PurpleGrey40,
+    tertiary = Pink40
+
+    /* Other default colors to override
+    background = Color(0xFFFFFBFE),
+    surface = Color(0xFFFFFBFE),
+    onPrimary = Color.White,
+    onSecondary = Color.White,
+    onTertiary = Color.White,
+    onBackground = Color(0xFF1C1B1F),
+    onSurface = Color(0xFF1C1B1F),
+    */
+)
+
+@Composable
+fun MpazProTheme(
+    darkTheme: Boolean = isSystemInDarkTheme(),
+    // Dynamic color is available on Android 12+
+    dynamicColor: Boolean = true,
+    content: @Composable () -> Unit
+) {
+    val colorScheme = when {
+        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+            val context = LocalContext.current
+            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        }
+
+        darkTheme -> DarkColorScheme
+        else -> LightColorScheme
+    }
+
+    MaterialTheme(
+        colorScheme = colorScheme,
+        typography = Typography,
+        content = content
+    )
+}
+</file>
+
+<file path="app/src/main/java/com/example/mpazpro/ui/theme/Type.kt">
+package com.example.mpazpro.ui.theme
+
+import androidx.compose.material3.Typography
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+
+// Set of Material typography styles to start with
+val Typography = Typography(
+    bodyLarge = TextStyle(
+        fontFamily = FontFamily.Default,
+        fontWeight = FontWeight.Normal,
+        fontSize = 16.sp,
+        lineHeight = 24.sp,
+        letterSpacing = 0.5.sp
+    )
+    /* Other default text styles to override
+    titleLarge = TextStyle(
+        fontFamily = FontFamily.Default,
+        fontWeight = FontWeight.Normal,
+        fontSize = 22.sp,
+        lineHeight = 28.sp,
+        letterSpacing = 0.sp
+    ),
+    labelSmall = TextStyle(
+        fontFamily = FontFamily.Default,
+        fontWeight = FontWeight.Medium,
+        fontSize = 11.sp,
+        lineHeight = 16.sp,
+        letterSpacing = 0.5.sp
+    )
+    */
+)
+</file>
+
+<file path="app/src/main/java/com/example/mpazpro/util/NotificacionesHelper.kt">
+package com.example.mpazpro.util
+
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.Context
+import android.os.Build
+import androidx.core.app.NotificationCompat
+
+object NotificacionesHelper {
+    private const val CHANNEL_ID = "canal_autorizaciones_mpaz"
+    private const val CHANNEL_NAME = "Autorizaciones UTP"
+
+    fun crearCanalNotificacion(context: Context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                CHANNEL_ID,
+                CHANNEL_NAME,
+                NotificationManager.IMPORTANCE_DEFAULT
+            ).apply {
+                description = "Notificaciones sobre aprobación y rechazo de material académico"
+            }
+            val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            notificationManager.createNotificationChannel(channel)
+        }
+    }
+
+    fun enviarNotificacion(context: Context, titulo: String, mensaje: String) {
+        val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+
+        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle(titulo)
+            .setContentText(mensaje)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setAutoCancel(true)
+
+        notificationManager.notify(System.currentTimeMillis().toInt(), builder.build())
+    }
+}
+</file>
+
+<file path="gradle/libs.versions.toml">
+[versions]
+agp = "9.4.1"
+coreKtx = "1.10.1"
+junit = "4.13.2"
+junitVersion = "1.1.5"
+espressoCore = "3.5.1"
+lifecycleRuntimeKtx = "2.6.1"
+activityCompose = "1.8.0"
+kotlin = "2.2.10"
+composeBom = "2026.02.01"
+
+[libraries]
+androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
+junit = { group = "junit", name = "junit", version.ref = "junit" }
+androidx-junit = { group = "androidx.test.ext", name = "junit", version.ref = "junitVersion" }
+androidx-espresso-core = { group = "androidx.test.espresso", name = "espresso-core", version.ref = "espressoCore" }
+androidx-lifecycle-runtime-ktx = { group = "androidx.lifecycle", name = "lifecycle-runtime-ktx", version.ref = "lifecycleRuntimeKtx" }
+androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
+androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
+androidx-compose-ui = { group = "androidx.compose.ui", name = "ui" }
+androidx-compose-ui-graphics = { group = "androidx.compose.ui", name = "ui-graphics" }
+androidx-compose-ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling" }
+androidx-compose-ui-tooling-preview = { group = "androidx.compose.ui", name = "ui-tooling-preview" }
+androidx-compose-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-test-manifest" }
+androidx-compose-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-test-junit4" }
+androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+</file>
+
+<file path="build.gradle.kts">
+// Top-level build file where you can add configuration options common to all sub-projects/modules.
+plugins {
+    alias(libs.plugins.android.application) apply false
+    alias(libs.plugins.kotlin.compose) apply false
+}
+allprojects {
+    layout.buildDirectory.set(file("C:/TempBuildMpaz/${project.name}"))
+}
+</file>
+
+<file path="app/src/main/java/com/example/mpazpro/ui/componentes/LogoMpaz.kt">
+package com.example.mpazpro.ui.componentes
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.dp
+
+@Composable
+fun LogoMpaz(
+    modifier: Modifier = Modifier.size(24.dp),
+    tint: Color = Color(0xFF4C63E6)
+) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+
+        fun sx(x: Float) = (x / 100f) * w
+        fun sy(y: Float) = (y / 100f) * h
+
+        val colorContraste = if (tint == Color.White) Color(0xFF4C63E6) else Color.White
+
+        // 1. LIBRO
+        val pathLibroBase = Path().apply {
+            moveTo(sx(12f), sy(32f))
+            lineTo(sx(38f), sy(32f))
+            lineTo(sx(38f), sy(78f))
+            quadraticTo(sx(25f), sy(82f), sx(12f), sy(78f))
+            close()
+        }
+        drawPath(pathLibroBase, color = tint)
+
+        val pathPaginaHoja = Path().apply {
+            moveTo(sx(20f), sy(22f))
+            quadraticTo(sx(32f), sy(25f), sx(38f), sy(32f))
+            lineTo(sx(38f), sy(78f))
+            quadraticTo(sx(28f), sy(74f), sx(20f), sy(70f))
+            close()
+        }
+        drawPath(pathPaginaHoja, color = tint)
+
+        // 2. LÁPIZ
+        val pathLapiz = Path().apply {
+            moveTo(sx(44f), sy(28f))
+            quadraticTo(sx(50f), sy(22f), sx(56f), sy(28f))
+            lineTo(sx(56f), sy(72f))
+            lineTo(sx(50f), sy(88f)) // Punta
+            lineTo(sx(44f), sy(72f))
+            close()
+        }
+        drawPath(pathLapiz, color = tint)
+
+        // Detalle interno del lápiz
+        val pathLineaLapiz = Path().apply {
+            moveTo(sx(50f), sy(26f))
+            lineTo(sx(50f), sy(72f))
+        }
+        drawPath(pathLineaLapiz, color = colorContraste, style = Stroke(width = sx(2.5f)))
+
+        // 3. ESCUELA
+        val pathEscuela = Path().apply {
+            moveTo(sx(60f), sy(38f))
+            lineTo(sx(74f), sy(22f))
+            lineTo(sx(88f), sy(38f))
+            lineTo(sx(88f), sy(78f))
+            quadraticTo(sx(74f), sy(82f), sx(60f), sy(78f))
+            close()
+        }
+        drawPath(pathEscuela, color = tint)
+
+        // Puerta en arco
+        val pathPuerta = Path().apply {
+            moveTo(sx(66f), sy(78f))
+            lineTo(sx(66f), sy(60f))
+            quadraticTo(sx(71f), sy(54f), sx(76f), sy(60f))
+            lineTo(sx(76f), sy(78f))
+            close()
+        }
+        drawPath(pathPuerta, color = colorContraste)
+
+        // Ventana circular superior
+        drawCircle(
+            color = colorContraste,
+            radius = sx(3.5f),
+            center = Offset(sx(74f), sy(42f))
+        )
+
+        // Ventanas cuadradas
+        drawPath(Path().apply { addRect(Rect(sx(80f), sy(52f), sx(86f), sy(60f))) }, color = colorContraste)
+        drawPath(Path().apply { addRect(Rect(sx(80f), sy(64f), sx(86f), sy(72f))) }, color = colorContraste)
+    }
+}
+</file>
+
+<file path="app/src/main/java/com/example/mpazpro/ui/pantallas/PantallaEstudiante.kt">
+package com.example.mpazpro.ui.pantallas
+
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import com.example.mpazpro.network.ContenidoDto
+import com.example.mpazpro.network.ResultadoDto
+import com.example.mpazpro.network.SupabaseRepository
+import com.example.mpazpro.network.UsuarioDto
+import com.example.mpazpro.ui.componentes.LogoMpaz
+import kotlinx.coroutines.launch
+
+@Composable
+fun PantallaEstudiante(
+    usuario: UsuarioDto? = null,
+    onVolver: () -> Unit = {}
+) {
+    val repo = remember { SupabaseRepository() }
+    val scope = rememberCoroutineScope()
+    val correoActual = usuario?.correo ?: "estudiante@mpaz.cl"
+
+    var actividadesAprobadas by remember { mutableStateOf<List<ContenidoDto>>(emptyList()) }
+    var misResultados by remember { mutableStateOf<List<ResultadoDto>>(emptyList()) }
+    var cargando by remember { mutableStateOf(true) }
+
+    // Estado del modal para responder actividad
+    var actividadSeleccionada by remember { mutableStateOf<ContenidoDto?>(null) }
+    var opcionElegida by remember { mutableStateOf("A") }
+    var enviandoRespuesta by remember { mutableStateOf(false) }
+    var mensajeResultado by remember { mutableStateOf<String?>(null) }
+
+    fun recargarTodo() {
+        scope.launch {
+            cargando = true
+            repo.obtenerContenidosAprobados().onSuccess { actividadesAprobadas = it }
+            repo.obtenerTodosResultados().onSuccess { lista ->
+                misResultados = lista.filter { it.correoEstudiante.equals(correoActual, ignoreCase = true) }
+            }
+            cargando = false
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        recargarTodo()
+    }
+
+    val totalActividades = actividadesAprobadas.size
+    val totalAprobadasPorEstudiante = actividadesAprobadas.count { act ->
+        misResultados.any { it.contenidoId == act.id && it.aprobado }
+    }
+    val progresoGeneral = if (totalActividades > 0) {
+        totalAprobadasPorEstudiante.toFloat() / totalActividades.toFloat()
+    } else 0f
+
+    Row(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFFFAFAFA))
+    ) {
+        BarraLateralEstudiante(onVolver = onVolver)
+
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .verticalScroll(rememberScrollState())
+                .padding(24.dp)
+        ) {
+            Spacer(modifier = Modifier.height(24.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(text = "MI APRENDIZAJE", color = Color(0xFF4C63E6), fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(text = "¡Hola, ${usuario?.nombre ?: "Estudiante"}!", color = Color(0xFF0F172A), fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                }
+                IconButton(onClick = { recargarTodo() }) {
+                    Icon(Icons.Default.Refresh, contentDescription = "Actualizar", tint = Color(0xFF4C63E6))
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Barra de progreso general en tiempo real
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                color = Color.White
+            ) {
+                Column(modifier = Modifier.padding(18.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("Avance general", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0F172A))
+                        Text("${(progresoGeneral * 100).toInt()}%", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFF4C63E6))
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    LinearProgressIndicator(
+                        progress = { progresoGeneral },
+                        modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
+                        color = Color(0xFF4C63E6),
+                        trackColor = Color(0xFFF1F5F9)
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "$totalAprobadasPorEstudiante de $totalActividades actividades aprobadas",
+                        fontSize = 12.sp,
+                        color = Color(0xFF64748B)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(22.dp))
+
+            Text(text = "Actividades disponibles (Aprobadas por UTP)", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0F172A))
+            Spacer(modifier = Modifier.height(14.dp))
+
+            if (cargando) {
+                CircularProgressIndicator(modifier = Modifier.align(Alignment.CenterHorizontally))
+            } else if (actividadesAprobadas.isEmpty()) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                    color = Color.White
+                ) {
+                    Text(
+                        text = "Aún no hay actividades autorizadas por UTP. Pide a UTP aprobar una actividad y presiona el botón de actualizar.",
+                        modifier = Modifier.padding(20.dp),
+                        fontSize = 14.sp,
+                        color = Color(0xFF64748B)
+                    )
+                }
+            } else {
+                actividadesAprobadas.forEach { act ->
+                    val resultado = misResultados.find { it.contenidoId == act.id }
+                    val intentosUsados = resultado?.intentosUsados ?: 0
+                    val yaAprobada = resultado?.aprobado == true
+                    val sinIntentos = intentosUsados >= act.intentosMax && !yaAprobada
+
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 14.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.dp, if (yaAprobada) Color(0xFF86EFAC) else Color(0xFFE2E8F0)),
+                        color = if (yaAprobada) Color(0xFFF0FDF4) else Color.White
+                    ) {
+                        Column(modifier = Modifier.padding(18.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(act.asignatura.uppercase(), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF4C63E6))
+                                Text(
+                                    text = "Intentos: $intentosUsados / ${act.intentosMax}",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (sinIntentos) Color(0xFFDC2626) else Color(0xFF64748B)
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(act.titulo, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0F172A))
+                            Text(act.descripcion, fontSize = 13.sp, color = Color(0xFF64748B))
+
+                            Spacer(modifier = Modifier.height(14.dp))
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                when {
+                                    yaAprobada -> Text("✓ Completada (100 pts)", color = Color(0xFF16A34A), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    sinIntentos -> Text("✕ Sin intentos disponibles", color = Color(0xFFDC2626), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    else -> Text("Pendiente por responder", color = Color(0xFFD97706), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                }
+
+                                Button(
+                                    onClick = {
+                                        opcionElegida = "A"
+                                        mensajeResultado = null
+                                        actividadSeleccionada = act
+                                    },
+                                    enabled = !sinIntentos,
+                                    shape = RoundedCornerShape(10.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = if (yaAprobada) Color(0xFF16A34A) else Color(0xFF4C63E6)
+                                    )
+                                ) {
+                                    Text(
+                                        text = if (yaAprobada) "Repasar" else "Responder",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(14.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(32.dp))
+        }
+    }
+
+    // Diálogo interactivo para responder la actividad y registrar el intento en Supabase
+    if (actividadSeleccionada != null) {
+        val act = actividadSeleccionada!!
+        val resPrevio = misResultados.find { it.contenidoId == act.id }
+        val usados = resPrevio?.intentosUsados ?: 0
+        val restantes = (act.intentosMax - usados).coerceAtLeast(0)
+
+        AlertDialog(
+            onDismissRequest = { if (!enviandoRespuesta) actividadSeleccionada = null },
+            title = { Text(act.titulo, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "Intentos restantes: $restantes de ${act.intentosMax}",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF4C63E6)
+                    )
+                    Text(act.pregunta, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF0F172A))
+
+                    listOf("A" to act.opcionA, "B" to act.opcionB).forEach { (letra, texto) ->
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(enabled = !enviandoRespuesta && restantes > 0) { opcionElegida = letra },
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(
+                                width = if (opcionElegida == letra) 2.dp else 1.dp,
+                                color = if (opcionElegida == letra) Color(0xFF4C63E6) else Color(0xFFE2E8F0)
+                            ),
+                            color = if (opcionElegida == letra) Color(0xFFEEF2FF) else Color.White
+                        ) {
+                            Text(
+                                text = "$letra) $texto",
+                                modifier = Modifier.padding(12.dp),
+                                fontSize = 14.sp,
+                                fontWeight = if (opcionElegida == letra) FontWeight.Bold else FontWeight.Normal
+                            )
+                        }
+                    }
+
+                    if (mensajeResultado != null) {
+                        Text(
+                            text = mensajeResultado!!,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (mensajeResultado!!.startsWith("¡Correcto")) Color(0xFF16A34A) else Color(0xFFDC2626)
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val id = act.id ?: return@Button
+                        enviandoRespuesta = true
+                        val esCorrecta = opcionElegida.equals(act.respuestaCorrecta, ignoreCase = true)
+                        scope.launch {
+                            val res = repo.registrarIntentoEstudiante(correoActual, id, esCorrecta)
+                            enviandoRespuesta = false
+                            res.onSuccess { nuevoRes ->
+                                misResultados = misResultados.filterNot { it.contenidoId == id } + nuevoRes
+                                mensajeResultado = if (esCorrecta) {
+                                    "¡Correcto! Tu avance ha sido guardado en Supabase."
+                                } else {
+                                    val quedan = (act.intentosMax - nuevoRes.intentosUsados).coerceAtLeast(0)
+                                    "Respuesta incorrecta. Te quedan $quedan intento(s)."
+                                }
+                            }.onFailure { err ->
+                                mensajeResultado = err.message ?: "Error al enviar respuesta"
+                            }
+                        }
+                    },
+                    enabled = !enviandoRespuesta && restantes > 0,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4C63E6))
+                ) {
+                    Text(if (enviandoRespuesta) "Enviando..." else "Enviar respuesta")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { actividadSeleccionada = null },
+                    enabled = !enviandoRespuesta
+                ) { Text("Cerrar") }
+            }
+        )
+    }
+}
+
+@Composable
+fun BarraLateralEstudiante(onVolver: () -> Unit) {
+    var fotoPerfilUri by remember { mutableStateOf<Uri?>(null) }
+    val galleryLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri: Uri? -> fotoPerfilUri = uri }
+
+    Column(
+        modifier = Modifier.width(80.dp).fillMaxHeight().background(Color(0xFF1E293B)),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Spacer(modifier = Modifier.height(48.dp))
+
+        Surface(
+            color = Color(0xFF4C63E6),
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.size(44.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                LogoMpaz(tint = Color.White, modifier = Modifier.size(24.dp))
+            }
+        }
+
+        Spacer(modifier = Modifier.height(32.dp))
+        Surface(color = Color(0xFF334155), shape = RoundedCornerShape(12.dp), modifier = Modifier.size(44.dp)) {
+            Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.School, null, tint = Color.White, modifier = Modifier.size(24.dp)) }
+        }
+        Spacer(modifier = Modifier.height(16.dp))
+        Icon(Icons.Default.TrendingUp, null, tint = Color(0xFF94A3B8), modifier = Modifier.size(24.dp))
+
+        Spacer(modifier = Modifier.weight(1f))
+
+        IconButton(onClick = onVolver) {
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver", tint = Color(0xFF94A3B8), modifier = Modifier.size(28.dp))
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Surface(
+            color = Color(0xFF475569),
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).clickable { galleryLauncher.launch("image/*") }
+        ) {
+            if (fotoPerfilUri != null) {
+                AsyncImage(model = fotoPerfilUri, contentDescription = "Foto", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            } else {
+                Box(contentAlignment = Alignment.Center) { Text("E", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp) }
+            }
+        }
+        Spacer(modifier = Modifier.height(48.dp))
+    }
+}
+</file>
+
+<file path="app/src/main/java/com/example/mpazpro/ui/pantallas/PantallaLogin.kt">
+package com.example.mpazpro.ui.pantallas
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.mpazpro.network.SupabaseRepository
+import com.example.mpazpro.network.UsuarioDto
+import com.example.mpazpro.ui.componentes.LogoMpaz
+import kotlinx.coroutines.launch
+
+enum class PerfilUsuario { DOCENTE, UTP, ESTUDIANTE }
+
+@Composable
+fun PantallaLogin(
+    onIngresar: (UsuarioDto) -> Unit,
+    onIrRegistro: () -> Unit
+) {
+    val repo = remember { SupabaseRepository() }
+    val scope = rememberCoroutineScope()
+
+    var correo by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var passwordVisible by remember { mutableStateOf(false) }
+    var mensajeError by remember { mutableStateOf("") }
+    var cargando by remember { mutableStateOf(false) }
+
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = Color(0xFFFAFAFA)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(24.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column {
+                Spacer(modifier = Modifier.height(24.dp))
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color(0xFF4C63E6),
+                        modifier = Modifier.size(44.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            LogoMpaz(tint = Color.White, modifier = Modifier.size(26.dp))
+                        }
+                    }
+                    Text(
+                        text = "MPAZ PRO 6.0",
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF0F172A)
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(32.dp))
+
+                Text(
+                    text = "BIENVENIDO/A",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF4C63E6),
+                    letterSpacing = 1.sp
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "Ingresa a tu espacio",
+                    fontSize = 28.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF0F172A)
+                )
+
+                Spacer(modifier = Modifier.height(28.dp))
+
+                OutlinedTextField(
+                    value = correo,
+                    onValueChange = { correo = it; mensajeError = "" },
+                    label = { Text("Correo electrónico") },
+                    leadingIcon = { Icon(Icons.Default.Email, contentDescription = null) },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    singleLine = true,
+                    enabled = !cargando
+                )
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = { password = it; mensajeError = "" },
+                    label = { Text("Contraseña") },
+                    leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
+                    visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                    trailingIcon = {
+                        IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                            Icon(
+                                imageVector = if (passwordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                                contentDescription = if (passwordVisible) "Ocultar contraseña" else "Ver contraseña"
+                            )
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    singleLine = true,
+                    enabled = !cargando
+                )
+
+                if (mensajeError.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Surface(
+                        color = Color(0xFFFEE2E2),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = mensajeError,
+                            color = Color(0xFFDC2626),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(12.dp)
+                        )
+                    }
+                }
+            }
+
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.padding(top = 24.dp, bottom = 12.dp)
+            ) {
+                Button(
+                    onClick = {
+                        if (correo.isBlank() || password.isBlank()) {
+                            mensajeError = "Ingresa tu correo y contraseña"
+                        } else {
+                            cargando = true
+                            mensajeError = ""
+                            scope.launch {
+                                val res = repo.iniciarSesion(correo, password)
+                                cargando = false
+                                res.onSuccess { usuario ->
+                                    onIngresar(usuario)
+                                }.onFailure { err ->
+                                    mensajeError = err.message ?: "Error al iniciar sesión"
+                                }
+                            }
+                        }
+                    },
+                    enabled = !cargando,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4C63E6))
+                ) {
+                    if (cargando) {
+                        CircularProgressIndicator(
+                            color = Color.White,
+                            modifier = Modifier.size(22.dp),
+                            strokeWidth = 2.dp
+                        )
+                    } else {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Text("Ingresar", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                TextButton(onClick = onIrRegistro, enabled = !cargando) {
+                    Text("¿No tienes cuenta? Regístrate aquí", color = Color(0xFF4C63E6), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+}
+</file>
+
+<file path="app/src/main/java/com/example/mpazpro/ui/pantallas/PantallaRegistro.kt">
+package com.example.mpazpro.ui.pantallas
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.mpazpro.network.SupabaseRepository
+import kotlinx.coroutines.launch
+
+@Composable
+fun PantallaRegistro(onVolver: () -> Unit) {
+    val repo = remember { SupabaseRepository() }
+    val scope = rememberCoroutineScope()
+
+    var nombre by remember { mutableStateOf("") }
+    var correo by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var passwordVisible by remember { mutableStateOf(false) }
+    var perfilSeleccionado by remember { mutableStateOf(PerfilUsuario.ESTUDIANTE) }
+
+    var errorNombre by remember { mutableStateOf(false) }
+    var errorCorreo by remember { mutableStateOf(false) }
+    var mensajeErrorCorreo by remember { mutableStateOf("Ingresa un correo válido (debe contener @)") }
+    var errorPassword by remember { mutableStateOf(false) }
+    var registroExitoso by remember { mutableStateOf(false) }
+    var cargando by remember { mutableStateOf(false) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.White)
+            .padding(24.dp)
+            .verticalScroll(rememberScrollState()),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Row(modifier = Modifier.fillMaxWidth()) {
+            IconButton(onClick = onVolver) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
+            }
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Text(text = "Crear Cuenta", fontSize = 32.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0F172A))
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(text = "Completa tus datos para registrarte en la nube", fontSize = 15.sp, color = Color(0xFF64748B))
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        OutlinedTextField(
+            value = nombre,
+            onValueChange = { nombre = it; errorNombre = false },
+            label = { Text("Nombre completo") },
+            leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
+            isError = errorNombre,
+            supportingText = { if (errorNombre) Text("El nombre es obligatorio") },
+            trailingIcon = { if (errorNombre) Icon(Icons.Default.Error, contentDescription = "Error", tint = MaterialTheme.colorScheme.error) },
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(12.dp),
+            singleLine = true,
+            enabled = !cargando
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        OutlinedTextField(
+            value = correo,
+            onValueChange = {
+                correo = it
+                errorCorreo = false
+                mensajeErrorCorreo = "Ingresa un correo válido (debe contener @)"
+            },
+            label = { Text("Correo electrónico") },
+            leadingIcon = { Icon(Icons.Default.Email, contentDescription = null) },
+            isError = errorCorreo,
+            supportingText = { if (errorCorreo) Text(mensajeErrorCorreo) },
+            trailingIcon = { if (errorCorreo) Icon(Icons.Default.Error, contentDescription = "Error", tint = MaterialTheme.colorScheme.error) },
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(12.dp),
+            singleLine = true,
+            enabled = !cargando
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        OutlinedTextField(
+            value = password,
+            onValueChange = { password = it; errorPassword = false },
+            label = { Text("Contraseña") },
+            leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
+            visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+            isError = errorPassword,
+            supportingText = { if (errorPassword) Text("La contraseña debe tener al menos 6 caracteres") },
+            trailingIcon = {
+                IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                    Icon(
+                        imageVector = if (passwordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                        contentDescription = if (passwordVisible) "Ocultar contraseña" else "Ver contraseña"
+                    )
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(12.dp),
+            singleLine = true,
+            enabled = !cargando
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Text(
+            text = "Selecciona tu rol",
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color(0xFF0F172A),
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            listOf(
+                PerfilUsuario.ESTUDIANTE to "Estudiante",
+                PerfilUsuario.DOCENTE to "Docente",
+                PerfilUsuario.UTP to "UTP"
+            ).forEach { (perfil, etiqueta) ->
+                val seleccionado = perfilSeleccionado == perfil
+                Surface(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable(enabled = !cargando) { perfilSeleccionado = perfil },
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(
+                        width = if (seleccionado) 2.dp else 1.dp,
+                        color = if (seleccionado) Color(0xFF4C63E6) else Color(0xFFE2E8F0)
+                    ),
+                    color = if (seleccionado) Color(0xFFEEF2FF) else Color.White
+                ) {
+                    Box(
+                        modifier = Modifier.padding(vertical = 12.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = etiqueta,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (seleccionado) Color(0xFF4C63E6) else Color(0xFF64748B)
+                        )
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(28.dp))
+
+        Button(
+            onClick = {
+                val nombreValido = nombre.isNotBlank()
+                val correoValido = correo.contains("@") && correo.contains(".")
+                val passwordValida = password.length >= 6
+
+                errorNombre = !nombreValido
+                errorCorreo = !correoValido
+                errorPassword = !passwordValida
+
+                if (nombreValido && correoValido && passwordValida) {
+                    cargando = true
+                    scope.launch {
+                        val res = repo.registrarUsuario(nombre, correo, password, perfilSeleccionado.name)
+                        cargando = false
+                        res.onSuccess {
+                            registroExitoso = true
+                        }.onFailure { err ->
+                            mensajeErrorCorreo = err.message ?: "No se pudo registrar"
+                            errorCorreo = true
+                        }
+                    }
+                }
+            },
+            enabled = !cargando,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp),
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4C63E6))
+        ) {
+            if (cargando) {
+                CircularProgressIndicator(color = Color.White, modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+            } else {
+                Text(text = "Registrarse", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+
+    if (registroExitoso) {
+        AlertDialog(
+            onDismissRequest = {
+                registroExitoso = false
+                onVolver()
+            },
+            icon = {
+                Icon(
+                    imageVector = Icons.Default.CheckCircle,
+                    contentDescription = null,
+                    tint = Color(0xFF16A34A),
+                    modifier = Modifier.size(36.dp)
+                )
+            },
+            title = { Text("Registro exitoso", fontWeight = FontWeight.Bold) },
+            text = { Text("Tu cuenta \"$correo\" ha sido guardada en Supabase.") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        registroExitoso = false
+                        onVolver()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4C63E6))
+                ) {
+                    Text("Ir a iniciar sesión")
+                }
+            }
+        )
+    }
+}
+</file>
+
+<file path="app/src/main/java/com/example/mpazpro/ui/viewmodel/UtpViewModel.kt">
+
+</file>
+
+<file path="app/src/main/java/com/example/mpazpro/util/PreferenciasHelper.kt">
+package com.example.mpazpro.util
+
+import android.content.Context
+import android.content.SharedPreferences
+
+object PreferenciasHelper {
+    private const val PREF_NAME = "mpaz_pro_local_db"
+
+    private fun getPrefs(context: Context): SharedPreferences {
+        return context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+    }
+
+    // Guarda el estado de aprobación/rechazo de un material usando su ID
+    fun guardarEstadoMaterial(context: Context, materialId: Int, estado: String) {
+        getPrefs(context).edit().putString("material_estado_$materialId", estado).apply()
+    }
+
+    // Lee el estado guardado desde el almacenamiento
+    fun obtenerEstadoMaterial(context: Context, materialId: Int): String {
+        return getPrefs(context).getString("material_estado_$materialId", "PENDIENTE") ?: "PENDIENTE"
+    }
+}
+</file>
+
+<file path="app/src/main/AndroidManifest.xml">
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <application
+        android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.MpazPro">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:theme="@style/Theme.MpazPro"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
+</file>
+
+<file path="app/src/main/java/com/example/mpazpro/ui/pantallas/PantallaDocente.kt">
+package com.example.mpazpro.ui.pantallas
+
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import com.example.mpazpro.network.ContenidoDto
+import com.example.mpazpro.network.ResultadoDto
+import com.example.mpazpro.network.SupabaseRepository
+import com.example.mpazpro.network.UsuarioDto
+import com.example.mpazpro.ui.componentes.LogoMpaz
+import kotlinx.coroutines.launch
+
+@Composable
+fun PantallaDocente(
+    usuario: UsuarioDto? = null,
+    onVolver: () -> Unit = {}
+) {
+    val context = LocalContext.current
+    val repo = remember { SupabaseRepository() }
+    val scope = rememberCoroutineScope()
+
+    var contenidos by remember { mutableStateOf<List<ContenidoDto>>(emptyList()) }
+    var resultados by remember { mutableStateOf<List<ResultadoDto>>(emptyList()) }
+    var cargando by remember { mutableStateOf(true) }
+    var mensajeFeedback by remember { mutableStateOf("") }
+
+    // Formulario de nueva actividad
+    var asignatura by remember { mutableStateOf("Lenguaje") }
+    var titulo by remember { mutableStateOf("") }
+    var descripcion by remember { mutableStateOf("") }
+    var pregunta by remember { mutableStateOf("") }
+    var opcionA by remember { mutableStateOf("") }
+    var opcionB by remember { mutableStateOf("") }
+    var respuestaCorrecta by remember { mutableStateOf("A") }
+    var intentosMax by remember { mutableStateOf(3) }
+    var guardando by remember { mutableStateOf(false) }
+
+    // Informe pedagógico validado
+    var informeValidado by remember { mutableStateOf(false) }
+
+    fun recargarDatos() {
+        scope.launch {
+            cargando = true
+            repo.obtenerTodosContenidos().onSuccess { contenidos = it }
+            repo.obtenerTodosResultados().onSuccess { resultados = it }
+            cargando = false
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        recargarDatos()
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFFFAFAFA))
+    ) {
+        BarraLateralDocente(onVolver = onVolver)
+
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .verticalScroll(rememberScrollState())
+                .padding(24.dp)
+        ) {
+            Spacer(modifier = Modifier.height(24.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "PANEL DOCENTE",
+                        color = Color(0xFF4C63E6),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.sp
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "Hola, ${usuario?.nombre ?: "Docente"}",
+                        color = Color(0xFF0F172A),
+                        fontSize = 26.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                IconButton(onClick = { recargarDatos() }) {
+                    Icon(Icons.Default.Refresh, contentDescription = "Actualizar", tint = Color(0xFF4C63E6))
+                }
+            }
+
+            Text(
+                text = "Crea actividades, define intentos y valida el informe pedagógico",
+                color = Color(0xFF64748B),
+                fontSize = 14.sp
+            )
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            // TARJETA 1: CREAR NUEVA ACTIVIDAD PARA UTP / ESTUDIANTES
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                color = Color.White
+            ) {
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = "NUEVA ACTIVIDAD PEDAGÓGICA",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF4C63E6),
+                        letterSpacing = 1.sp
+                    )
+                    Text(
+                        text = "Publicar contenido para revisión UTP",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF0F172A)
+                    )
+
+                    // Selector rápido de asignatura
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        listOf("Lenguaje", "Matemática", "Ciencias", "Historia").forEach { asig ->
+                            val sel = asignatura == asig
+                            Surface(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clickable { asignatura = asig },
+                                shape = RoundedCornerShape(8.dp),
+                                color = if (sel) Color(0xFF4C63E6) else Color(0xFFF1F5F9)
+                            ) {
+                                Box(
+                                    modifier = Modifier.padding(vertical = 8.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = asig.take(4) + ".",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (sel) Color.White else Color(0xFF475569)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    OutlinedTextField(
+                        value = titulo,
+                        onValueChange = { titulo = it },
+                        label = { Text("Título de la actividad") },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(10.dp),
+                        singleLine = true
+                    )
+
+                    OutlinedTextField(
+                        value = descripcion,
+                        onValueChange = { descripcion = it },
+                        label = { Text("Objetivo / Descripción breve") },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(10.dp),
+                        singleLine = true
+                    )
+
+                    OutlinedTextField(
+                        value = pregunta,
+                        onValueChange = { pregunta = it },
+                        label = { Text("Pregunta de evaluación") },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(10.dp)
+                    )
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = opcionA,
+                            onValueChange = { opcionA = it },
+                            label = { Text("Opción A") },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(10.dp),
+                            singleLine = true
+                        )
+                        OutlinedTextField(
+                            value = opcionB,
+                            onValueChange = { opcionB = it },
+                            label = { Text("Opción B") },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(10.dp),
+                            singleLine = true
+                        )
+                    }
+
+                    // Correcta + Intentos permitidos
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Correcta:", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Spacer(modifier = Modifier.width(6.dp))
+                            listOf("A", "B").forEach { letra ->
+                                FilterChip(
+                                    selected = respuestaCorrecta == letra,
+                                    onClick = { respuestaCorrecta = letra },
+                                    label = { Text(letra) },
+                                    modifier = Modifier.padding(end = 4.dp)
+                                )
+                            }
+                        }
+
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Intentos:", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            IconButton(onClick = { if (intentosMax > 1) intentosMax-- }) {
+                                Text("-", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            }
+                            Text("$intentosMax", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color(0xFF4C63E6))
+                            IconButton(onClick = { if (intentosMax < 5) intentosMax++ }) {
+                                Text("+", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+
+                    Button(
+                        onClick = {
+                            if (titulo.isBlank() || pregunta.isBlank() || opcionA.isBlank() || opcionB.isBlank()) {
+                                mensajeFeedback = "Completa título, pregunta y ambas opciones."
+                            } else {
+                                guardando = true
+                                mensajeFeedback = ""
+                                scope.launch {
+                                    val nuevo = ContenidoDto(
+                                        asignatura = asignatura,
+                                        titulo = titulo.trim(),
+                                        descripcion = descripcion.ifBlank { "Actividad formativa de $asignatura" },
+                                        pregunta = pregunta.trim(),
+                                        opcionA = opcionA.trim(),
+                                        opcionB = opcionB.trim(),
+                                        respuestaCorrecta = respuestaCorrecta,
+                                        intentosMax = intentosMax,
+                                        autor = usuario?.nombre ?: "María Docente",
+                                        estado = "PENDIENTE"
+                                    )
+                                    val res = repo.crearContenido(nuevo)
+                                    guardando = false
+                                    res.onSuccess {
+                                        titulo = ""
+                                        descripcion = ""
+                                        pregunta = ""
+                                        opcionA = ""
+                                        opcionB = ""
+                                        mensajeFeedback = "✓ Actividad enviada a UTP para aprobación."
+                                        recargarDatos()
+                                    }.onFailure { err ->
+                                        mensajeFeedback = err.message ?: "Error al guardar"
+                                    }
+                                }
+                            }
+                        },
+                        enabled = !guardando,
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4C63E6))
+                    ) {
+                        Text(
+                            text = if (guardando) "Enviando..." else "Enviar actividad a UTP",
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+
+                    if (mensajeFeedback.isNotEmpty()) {
+                        Text(
+                            text = mensajeFeedback,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (mensajeFeedback.startsWith("✓")) Color(0xFF16A34A) else Color(0xFFDC2626)
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            // TARJETA 2: INFORME PEDAGÓGICO (VALIDAR Y EXPORTAR/COMPARTIR)
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, if (informeValidado) Color(0xFF86EFAC) else Color(0xFFE2E8F0)),
+                color = if (informeValidado) Color(0xFFF0FDF4) else Color.White
+            ) {
+                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "INFORME PEDAGÓGICO EN TIEMPO REAL",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF4C63E6),
+                        letterSpacing = 1.sp
+                    )
+                    val aprobados = contenidos.count { it.estado == "APROBADO" }
+                    val entregasAprobadas = resultados.count { it.aprobado }
+                    Text(
+                        text = "Actividades creadas: ${contenidos.size} ($aprobados aprobadas por UTP)\nResultados registrados: ${resultados.size} ($entregasAprobadas aprobados)",
+                        fontSize = 13.sp,
+                        color = Color(0xFF334155)
+                    )
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            onClick = { informeValidado = true },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Icon(Icons.Default.Verified, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(if (informeValidado) "Validado ✓" else "Validar", fontSize = 12.sp)
+                        }
+
+                        Button(
+                            onClick = {
+                                informeValidado = true
+                                val textoInforme = buildString {
+                                    appendLine("=== INFORME PEDAGÓGICO MPAZ PRO ===")
+                                    appendLine("Docente: ${usuario?.nombre ?: "María Docente"}")
+                                    appendLine("Estado: VALIDADO OFICIALMENTE")
+                                    appendLine("Total Actividades: ${contenidos.size}")
+                                    appendLine("Actividades Aprobadas UTP: $aprobados")
+                                    appendLine("Entregas Estudiantes: ${resultados.size} (Aprobadas: $entregasAprobadas)")
+                                    appendLine("\nDetalle de Actividades:")
+                                    contenidos.forEach {
+                                        appendLine("- [${it.estado}] ${it.asignatura}: ${it.titulo} (Máx ${it.intentosMax} intentos)")
+                                    }
+                                }
+                                val sendIntent = Intent().apply {
+                                    action = Intent.ACTION_SEND
+                                    putExtra(Intent.EXTRA_TEXT, textoInforme)
+                                    putExtra(Intent.EXTRA_SUBJECT, "Informe Pedagógico MPAZ PRO")
+                                    type = "text/plain"
+                                }
+                                context.startActivity(Intent.createChooser(sendIntent, "Descargar / Compartir Informe"))
+                            },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A))
+                        ) {
+                            Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Descargar", fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            Text(
+                text = "Mis actividades en la nube (${contenidos.size})",
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFF0F172A)
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+
+            if (cargando) {
+                CircularProgressIndicator(modifier = Modifier.align(Alignment.CenterHorizontally))
+            } else {
+                contenidos.forEach { item ->
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 10.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                        color = Color.White
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = item.asignatura.uppercase(),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFF4C63E6)
+                                )
+                                Text(
+                                    text = item.estado,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = when (item.estado) {
+                                        "APROBADO" -> Color(0xFF16A34A)
+                                        "RECHAZADO" -> Color(0xFFDC2626)
+                                        else -> Color(0xFFD97706)
+                                    }
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(item.titulo, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0F172A))
+                            Text(item.pregunta, fontSize = 13.sp, color = Color(0xFF475569))
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = "Intentos permitidos: ${item.intentosMax} · Respuesta: ${item.respuestaCorrecta}",
+                                fontSize = 12.sp,
+                                color = Color(0xFF64748B)
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(32.dp))
+        }
+    }
+}
+
+@Composable
+fun BarraLateralDocente(onVolver: () -> Unit) {
+    var fotoPerfilUri by remember { mutableStateOf<Uri?>(null) }
+    val galleryLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri: Uri? -> fotoPerfilUri = uri }
+
+    Column(
+        modifier = Modifier
+            .width(80.dp)
+            .fillMaxHeight()
+            .background(Color(0xFF1E293B)),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Spacer(modifier = Modifier.height(48.dp))
+
+        Surface(
+            color = Color(0xFF4C63E6),
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.size(44.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                LogoMpaz(tint = Color.White, modifier = Modifier.size(24.dp))
+            }
+        }
+
+        Spacer(modifier = Modifier.height(32.dp))
+        Surface(
+            color = Color(0xFF334155),
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.size(44.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(Icons.Default.Book, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
+            }
+        }
+        Spacer(modifier = Modifier.height(16.dp))
+        Icon(Icons.Default.BarChart, contentDescription = null, tint = Color(0xFF94A3B8), modifier = Modifier.size(24.dp))
+
+        Spacer(modifier = Modifier.weight(1f))
+
+        IconButton(onClick = onVolver) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                contentDescription = "Volver",
+                tint = Color(0xFF94A3B8),
+                modifier = Modifier.size(28.dp)
+            )
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Surface(
+            color = Color(0xFF475569),
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier
+                .size(44.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .clickable { galleryLauncher.launch("image/*") }
+        ) {
+            if (fotoPerfilUri != null) {
+                AsyncImage(
+                    model = fotoPerfilUri,
+                    contentDescription = "Foto",
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop
+                )
+            } else {
+                Box(contentAlignment = Alignment.Center) {
+                    Text("D", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(48.dp))
+    }
+}
+</file>
+
+<file path="app/src/main/java/com/example/mpazpro/ui/pantallas/PantallaUtp.kt">
+package com.example.mpazpro.ui.pantallas
+
+import android.Manifest
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.Context
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
+import coil.compose.AsyncImage
+import com.example.mpazpro.network.ContenidoDto
+import com.example.mpazpro.network.SupabaseRepository
+import com.example.mpazpro.network.UsuarioDto
+import com.example.mpazpro.ui.componentes.LogoMpaz
+import kotlinx.coroutines.launch
+
+private fun enviarNotificacionUtpLocal(context: Context, titulo: String, mensaje: String) {
+    val channelId = "mpaz_utp_channel"
+    val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        val channel = NotificationChannel(
+            channelId,
+            "Notificaciones UTP",
+            NotificationManager.IMPORTANCE_HIGH
+        )
+        manager.createNotificationChannel(channel)
+    }
+
+    val notification = NotificationCompat.Builder(context, channelId)
+        .setSmallIcon(android.R.drawable.ic_dialog_info)
+        .setContentTitle(titulo)
+        .setContentText(mensaje)
+        .setPriority(NotificationCompat.PRIORITY_HIGH)
+        .setAutoCancel(true)
+        .build()
+
+    manager.notify(System.currentTimeMillis().toInt(), notification)
+}
+
+@Composable
+fun PantallaUtp(
+    usuario: UsuarioDto? = null,
+    onVolver: () -> Unit = {}
+) {
+    val context = LocalContext.current
+    val repo = remember { SupabaseRepository() }
+    val scope = rememberCoroutineScope()
+
+    val launcherPermisos = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { _ -> }
+
+    LaunchedEffect(Unit) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                launcherPermisos.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+    }
+
+    var materiales by remember { mutableStateOf<List<ContenidoDto>>(emptyList()) }
+    var cargando by remember { mutableStateOf(true) }
+    var materialInspeccionando by remember { mutableStateOf<ContenidoDto?>(null) }
+
+    fun recargarMateriales() {
+        scope.launch {
+            cargando = true
+            repo.obtenerTodosContenidos().onSuccess { materiales = it }
+            cargando = false
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        recargarMateriales()
+    }
+
+    fun actualizarEstado(item: ContenidoDto, nuevoEstado: String) {
+        val id = item.id ?: return
+        scope.launch {
+            repo.cambiarEstadoContenido(id, nuevoEstado).onSuccess { actualizado ->
+                materiales = materiales.map { if (it.id == id) actualizado else it }
+                if (nuevoEstado == "APROBADO") {
+                    enviarNotificacionUtpLocal(
+                        context = context,
+                        titulo = "Material Aprobado en UTP",
+                        mensaje = "\"${item.titulo}\" (${item.asignatura}) ya está visible para los estudiantes."
+                    )
+                } else {
+                    enviarNotificacionUtpLocal(
+                        context = context,
+                        titulo = "Material Rechazado",
+                        mensaje = "\"${item.titulo}\" fue devuelto a ${item.autor}."
+                    )
+                }
+            }
+        }
+    }
+
+    val pendientesCount = materiales.count { it.estado == "PENDIENTE" }
+    val aprobadosCount = materiales.count { it.estado == "APROBADO" }
+    val rechazadosCount = materiales.count { it.estado == "RECHAZADO" }
+
+    Row(modifier = Modifier.fillMaxSize().background(Color(0xFFFAFAFA))) {
+        BarraLateralUtp(onVolver = onVolver)
+
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .verticalScroll(rememberScrollState())
+                .padding(24.dp)
+        ) {
+            Spacer(modifier = Modifier.height(24.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("VALIDACIÓN PEDAGÓGICA", color = Color(0xFF4C63E6), fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text("Panel UTP · ${usuario?.nombre ?: "Coordinación"}", color = Color(0xFF0F172A), fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                }
+                IconButton(onClick = { recargarMateriales() }) {
+                    Icon(Icons.Default.Refresh, contentDescription = "Actualizar", tint = Color(0xFF4C63E6))
+                }
+            }
+
+            Text("Autoriza las actividades creadas por los docentes", color = Color(0xFF64748B), fontSize = 14.sp)
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+            ) {
+                Row(
+                    modifier = Modifier.padding(18.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(shape = RoundedCornerShape(12.dp), color = Color(0xFFFEF3C7), modifier = Modifier.size(44.dp)) {
+                        Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Schedule, null, tint = Color(0xFFD97706), modifier = Modifier.size(22.dp)) }
+                    }
+                    Spacer(modifier = Modifier.width(16.dp))
+                    Column {
+                        Text("$pendientesCount pendientes", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0F172A))
+                        Text("En espera de revisión", fontSize = 13.sp, color = Color(0xFF64748B))
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Card(
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text("$aprobadosCount", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color(0xFF16A34A))
+                        Text("Aprobados", fontSize = 13.sp, color = Color(0xFF64748B))
+                    }
+                }
+                Card(
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text("$rechazadosCount", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color(0xFFDC2626))
+                        Text("Rechazados", fontSize = 13.sp, color = Color(0xFF64748B))
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            Text("Materiales en Supabase (${materiales.size})", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0F172A))
+            Spacer(modifier = Modifier.height(14.dp))
+
+            if (cargando) {
+                CircularProgressIndicator(modifier = Modifier.align(Alignment.CenterHorizontally))
+            } else {
+                materiales.forEach { item ->
+                    TarjetaMaterialUtp(
+                        item = item,
+                        onAprobar = { actualizarEstado(item, "APROBADO") },
+                        onRechazar = { actualizarEstado(item, "RECHAZADO") },
+                        onRevisar = { materialInspeccionando = item }
+                    )
+                    Spacer(modifier = Modifier.height(14.dp))
+                }
+            }
+
+            Spacer(modifier = Modifier.height(32.dp))
+        }
+    }
+
+    if (materialInspeccionando != null) {
+        val mat = materialInspeccionando!!
+        AlertDialog(
+            onDismissRequest = { materialInspeccionando = null },
+            title = { Text(mat.titulo, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Autor: ${mat.autor}", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    Text("Asignatura: ${mat.asignatura} · Máx ${mat.intentosMax} intentos", color = Color(0xFF64748B), fontSize = 13.sp)
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                    Text(mat.descripcion, fontSize = 14.sp)
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text("Pregunta: ${mat.pregunta}", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text("A) ${mat.opcionA}", fontSize = 13.sp)
+                    Text("B) ${mat.opcionB}", fontSize = 13.sp)
+                    Text("Correcta: ${mat.respuestaCorrecta}", color = Color(0xFF16A34A), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        actualizarEstado(mat, "APROBADO")
+                        materialInspeccionando = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A))
+                ) { Text("Aprobar ahora") }
+            },
+            dismissButton = {
+                TextButton(onClick = { materialInspeccionando = null }) { Text("Cerrar") }
+            }
+        )
+    }
+}
+
+@Composable
+fun TarjetaMaterialUtp(
+    item: ContenidoDto,
+    onAprobar: () -> Unit,
+    onRechazar: () -> Unit,
+    onRevisar: () -> Unit
+) {
+    val bgCard by animateColorAsState(
+        targetValue = when (item.estado) {
+            "APROBADO" -> Color(0xFFF0FDF4)
+            "RECHAZADO" -> Color(0xFFFEF2F2)
+            else -> Color.White
+        },
+        animationSpec = tween(durationMillis = 300),
+        label = "bgCard"
+    )
+
+    val borderCard by animateColorAsState(
+        targetValue = when (item.estado) {
+            "APROBADO" -> Color(0xFF86EFAC)
+            "RECHAZADO" -> Color(0xFFFCA5A5)
+            else -> Color(0xFFE2E8F0)
+        },
+        animationSpec = tween(durationMillis = 300),
+        label = "borderCard"
+    )
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, borderCard),
+        color = bgCard
+    ) {
+        Column(modifier = Modifier.padding(18.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Surface(color = Color(0xFFEEF2FF), shape = RoundedCornerShape(6.dp)) {
+                    Text(
+                        text = item.asignatura.uppercase(),
+                        color = Color(0xFF4C63E6),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                }
+
+                when (item.estado) {
+                    "APROBADO" -> Surface(color = Color(0xFFDCFCE7), shape = RoundedCornerShape(6.dp)) {
+                        Text("✓ APROBADO", color = Color(0xFF16A34A), fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+                    }
+                    "RECHAZADO" -> Surface(color = Color(0xFFFEE2E2), shape = RoundedCornerShape(6.dp)) {
+                        Text("✕ RECHAZADO", color = Color(0xFFDC2626), fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+                    }
+                    else -> Surface(color = Color(0xFFFEF3C7), shape = RoundedCornerShape(6.dp)) {
+                        Text("PENDIENTE", color = Color(0xFFD97706), fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(item.titulo, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0F172A))
+            Text("${item.autor} · Máx ${item.intentosMax} intentos", fontSize = 12.sp, color = Color(0xFF64748B))
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(item.descripcion, fontSize = 14.sp, color = Color(0xFF334155))
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            if (item.estado == "PENDIENTE") {
+                Button(
+                    onClick = onAprobar,
+                    modifier = Modifier.fillMaxWidth().height(44.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A))
+                ) {
+                    Icon(Icons.Default.Check, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Aprobar y autorizar", color = Color.White, fontWeight = FontWeight.Bold)
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(
+                        onClick = onRechazar,
+                        modifier = Modifier.weight(1f).height(42.dp),
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, Color(0xFFFCA5A5)),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFDC2626))
+                    ) {
+                        Icon(Icons.Default.Close, null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Rechazar", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    }
+
+                    OutlinedButton(
+                        onClick = onRevisar,
+                        modifier = Modifier.weight(1f).height(42.dp),
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF0F172A))
+                    ) {
+                        Icon(Icons.Default.Visibility, null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Revisar", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (item.estado == "APROBADO") "Autorizado para publicación" else "Devuelto con observaciones",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (item.estado == "APROBADO") Color(0xFF16A34A) else Color(0xFFDC2626)
+                    )
+                    TextButton(onClick = onRevisar) {
+                        Text("Ver ficha", color = Color(0xFF4C63E6), fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun BarraLateralUtp(onVolver: () -> Unit) {
+    var fotoPerfilUri by remember { mutableStateOf<Uri?>(null) }
+    val galleryLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri: Uri? -> fotoPerfilUri = uri }
+
+    Column(
+        modifier = Modifier
+            .width(80.dp)
+            .fillMaxHeight()
+            .background(Color(0xFF1E293B)),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Spacer(modifier = Modifier.height(48.dp))
+
+        Surface(
+            color = Color(0xFF4C63E6),
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.size(44.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                LogoMpaz(tint = Color.White, modifier = Modifier.size(24.dp))
+            }
+        }
+
+        Spacer(modifier = Modifier.height(32.dp))
+        Surface(color = Color(0xFF334155), shape = RoundedCornerShape(12.dp), modifier = Modifier.size(44.dp)) {
+            Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.FactCheck, null, tint = Color.White, modifier = Modifier.size(24.dp)) }
+        }
+        Spacer(modifier = Modifier.height(16.dp))
+        Icon(Icons.Default.CheckCircle, null, tint = Color(0xFF94A3B8), modifier = Modifier.size(24.dp))
+
+        Spacer(modifier = Modifier.weight(1f))
+
+        IconButton(onClick = onVolver) {
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver", tint = Color(0xFF94A3B8), modifier = Modifier.size(28.dp))
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Surface(
+            color = Color(0xFF475569),
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).clickable { galleryLauncher.launch("image/*") }
+        ) {
+            if (fotoPerfilUri != null) {
+                AsyncImage(model = fotoPerfilUri, contentDescription = "Foto", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            } else {
+                Box(contentAlignment = Alignment.Center) { Text("U", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp) }
+            }
+        }
+        Spacer(modifier = Modifier.height(48.dp))
+    }
+}
+</file>
+
+<file path="app/src/main/java/com/example/mpazpro/MainActivity.kt">
+package com.example.mpazpro
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import com.example.mpazpro.network.UsuarioDto
+import com.example.mpazpro.ui.pantallas.*
+import com.example.mpazpro.ui.theme.MpazProTheme
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent {
+            MpazProTheme {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.background
+                ) {
+                    val navController = rememberNavController()
+                    var usuarioActivo by remember { mutableStateOf<UsuarioDto?>(null) }
+
+                    NavHost(navController = navController, startDestination = "login") {
+
+                        composable("login") {
+                            PantallaLogin(
+                                onIngresar = { usuario ->
+                                    usuarioActivo = usuario
+                                    when (usuario.rol.uppercase()) {
+                                        "DOCENTE" -> navController.navigate("docente")
+                                        "UTP" -> navController.navigate("utp")
+                                        else -> navController.navigate("estudiante")
+                                    }
+                                },
+                                onIrRegistro = {
+                                    navController.navigate("registro")
+                                }
+                            )
+                        }
+
+                        composable("registro") {
+                            PantallaRegistro(
+                                onVolver = { navController.popBackStack() }
+                            )
+                        }
+
+                        composable("docente") {
+                            PantallaDocente(
+                                usuario = usuarioActivo,
+                                onVolver = {
+                                    usuarioActivo = null
+                                    navController.navigate("login") { popUpTo(0) }
+                                }
+                            )
+                        }
+
+                        composable("utp") {
+                            PantallaUtp(
+                                usuario = usuarioActivo,
+                                onVolver = {
+                                    usuarioActivo = null
+                                    navController.navigate("login") { popUpTo(0) }
+                                }
+                            )
+                        }
+
+                        composable("estudiante") {
+                            PantallaEstudiante(
+                                usuario = usuarioActivo,
+                                onVolver = {
+                                    usuarioActivo = null
+                                    navController.navigate("login") { popUpTo(0) }
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+</file>
+
+<file path="app/build.gradle.kts">
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
+}
+
+android {
+    namespace = "com.example.mpazpro"
+    compileSdk {
+        version = release(37)
+    }
+
+    defaultConfig {
+        applicationId = "com.example.mpazpro"
+        minSdk = 24
+        targetSdk = 37
+        versionCode = 1
+        versionName = "1.0"
+
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    buildTypes {
+        release {
+            optimization {
+                enable = true
+                packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
+            }
+        }
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_11
+        targetCompatibility = JavaVersion.VERSION_11
+    }
+    buildFeatures {
+        compose = true
+    }
+}
+
+dependencies {
+    implementation("com.squareup.retrofit2:retrofit:2.11.0")
+    implementation("com.squareup.retrofit2:converter-gson:2.11.0")
+    implementation("com.squareup.okhttp3:logging-interceptor:4.12.0")
+
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.7.0")
+    implementation("io.coil-kt:coil-compose:2.6.0")
+    implementation("androidx.navigation:navigation-compose:2.7.7")
+    implementation("androidx.compose.material:material-icons-extended")
+    implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.compose.ui)
+    implementation(libs.androidx.compose.ui.graphics)
+    implementation(libs.androidx.compose.ui.tooling.preview)
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.lifecycle.runtime.ktx)
+    testImplementation(libs.junit)
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    androidTestImplementation(libs.androidx.espresso.core)
+    androidTestImplementation(libs.androidx.junit)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
+    debugImplementation(libs.androidx.compose.ui.tooling)
+}
+</file>
+
+</files>
